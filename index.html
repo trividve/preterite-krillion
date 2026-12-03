@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Krillion · Pretérito Edition — the daily dive</title>
+<meta name="description" content="A pixel-art, Krillion-style Spanish preterite game. Seven prompts, 25 seconds each. Rarer answers sink you deeper. Solo or multiplayer.">
+<meta name="theme-color" content="#050a14">
+<meta property="og:title" content="KRILLION · Pretérito Edition">
+<meta property="og:description" content="Seven Spanish preterite prompts. Rare answers sink you deeper. How far down can you go?">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23050a14'/%3E%3Cpath fill='%23ff4f5e' d='M3 6h8v2H3zM9 5h3v1H9zM2 8h2v2H2zM5 8h6v2H5z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="scene" aria-hidden="true"></canvas>
+<div class="scan" aria-hidden="true"></div>
+
+<div id="hud" class="hud hidden">
+  <div><span class="lbl">PROMPT</span> <b id="hudRound">1/7</b></div>
+  <div><span class="lbl">SCORE</span> <b id="hudScore">0</b></div>
+  <div><span class="lbl">DEPTH</span> <b id="hudDepth">0 m</b></div>
+</div>
+<div id="meter" class="meter hidden" aria-hidden="true"><div class="track"></div><div id="meterKrill" class="mk"></div></div>
+<button id="muteBtn" class="iconbtn" aria-label="Toggle sound">♪</button>
+
+<!-- TITLE -->
+<main id="title" class="screen active">
+  <header class="titleblock">
+    <h1 class="logo" data-t="KRILLION">KRILLION</h1>
+    <div class="edition">PRETÉRITO EDITION</div>
+    <div class="sub">THE DAILY DIVE</div>
+    <p class="blurb">7 prompts · 25 seconds each · rarer answers sink deeper</p>
+  </header>
+  <section class="bottom">
+    <div class="linkrow"><button class="link" id="btnHow">► HOW TO PLAY</button><button class="link" id="btnKey">► ANSWER KEY</button></div>
+    <button class="card mpcard" id="btnMP"><span class="badge">NEW · MULTIPLAYER</span><span class="mpname">HOST / JOIN A ROOM</span><span class="mpsub">room codes · same 7 prompts</span></button>
+    <button class="big" id="btnBegin">▼ BEGIN DESCENT ▼</button>
+    <div class="best" id="bestLine">PRETÉRITO DIVE · BEST: —</div>
+  </section>
+</main>
+
+<!-- HOW TO PLAY -->
+<section id="howto" class="screen">
+  <div class="panel scroll">
+    <h2 class="h2">HOW TO PLAY</h2>
+    <ol class="rules">
+      <li>You get <b>7 prompts</b> about the Spanish <b>preterite</b>. You have <b>25 seconds</b> for each.</li>
+      <li>Type <b>one answer</b> that fits the prompt. Lots of answers are valid.</li>
+      <li><b>Rarer answers score more</b> and sink you deeper. Obvious answers barely count. A wrong answer or no answer is 0 and you float.</li>
+      <li>Accents are optional (<i>hable</i> works for <i>hablé</i>) but you'll see the proper form. Whatever is in the box when time runs out gets submitted.</li>
+    </ol>
+    <table class="tiers" id="tierTable"></table>
+    <p class="small">TOO CLEVER (15): valid, but it leans on a loophole — a loanword verb, a prefixed compound of an easy verb (<i>obtuve</i>), or a spelling wrinkle (<i>gruñeron</i>).</p>
+    <h3 class="h3">MULTIPLAYER</h3>
+    <p class="small">One player hosts and shares a 4-letter room code. Everyone plays the same 7 prompts in sync. <b>Unique-in-the-room bonus:</b> if nobody else types your answer, it moves up <b>one tier</b> (max 100). The leaderboard shows after every prompt. Uses WebRTC through the free PeerJS broker — if it's blocked on your network, play solo.</p>
+    <details class="key" id="keyHow"><summary>ANSWER KEY (spoilers!)</summary><div class="keybody"></div></details>
+    <button class="big small" data-go="title">◄ BACK</button>
+  </div>
+</section>
+
+<!-- MULTIPLAYER MENU -->
+<section id="mpmenu" class="screen">
+  <div class="panel">
+    <h2 class="h2">MULTIPLAYER</h2>
+    <label class="fld">NICKNAME<input id="mpName" maxlength="14" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="krill_kid"></label>
+    <button class="big small" id="btnHost">HOST A ROOM</button>
+    <div class="or">— or —</div>
+    <label class="fld">ROOM CODE<input id="mpCode" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD" class="code"></label>
+    <button class="big small alt" id="btnJoin">JOIN ROOM</button>
+    <div id="mpMsg" class="msg"></div>
+    <p class="small dim">Needs internet. Uses WebRTC via the public PeerJS cloud — it can be flaky, and some school networks block it.</p>
+    <button class="link" data-go="title">◄ BACK</button>
+  </div>
+</section>
+
+<!-- LOBBY -->
+<section id="lobby" class="screen">
+  <div class="panel">
+    <h2 class="h2">ROOM</h2>
+    <div class="roomcode" id="roomCode">----</div>
+    <button class="link" id="btnCopyLink">► COPY INVITE LINK</button>
+    <div class="players" id="lobbyPlayers"></div>
+    <div id="lobbyMsg" class="msg"></div>
+    <button class="big small" id="btnStart">START DIVE</button>
+    <button class="link" id="btnLeaveLobby">◄ LEAVE ROOM</button>
+  </div>
+</section>
+
+<!-- PROMPT -->
+<section id="prompt" class="screen">
+  <div class="panel promptpanel">
+    <div class="ptag" id="pTag">REGULAR</div>
+    <div class="ptext" id="pText">…</div>
+    <div class="phint" id="pHint"></div>
+    <div class="timer"><div class="tsegs" id="tSegs"></div><div class="tnum" id="tNum">25</div></div>
+    <form id="ansForm" autocomplete="off">
+      <input id="ans" type="text" inputmode="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" maxlength="40" placeholder="type your answer…" aria-label="Your answer">
+      <div class="accents" id="accents"><button type="button">á</button><button type="button">é</button><button type="button">í</button><button type="button">ó</button><button type="button">ú</button><button type="button">ñ</button><button type="button">ü</button></div>
+      <button class="big" id="btnDive" type="submit">▼ DIVE ▼</button>
+    </form>
+    <div class="waitmsg hidden" id="waitMsg"></div>
+  </div>
+</section>
+
+<!-- REVEAL -->
+<section id="reveal" class="screen">
+  <div class="panel scroll revealpanel">
+    <div class="tierbanner" id="rTier">PLANKTON</div>
+    <div class="rpts"><span id="rPts">+10</span> PTS <span class="rdepth" id="rDepth">↓ 30 m</span></div>
+    <div class="ryou">YOU TYPED: <b id="rYou">—</b></div>
+    <div class="rnote" id="rNote"></div>
+    <div class="rmore" id="rMore"></div>
+    <div class="board hidden" id="rBoard"></div>
+    <div class="nextrow">
+      <button class="big small" id="btnNext">NEXT ▼</button>
+      <div class="msg" id="rWait"></div>
+    </div>
+  </div>
+</section>
+
+<!-- FINAL -->
+<section id="final" class="screen">
+  <div class="panel scroll">
+    <h2 class="h2">DIVE COMPLETE</h2>
+    <div class="ftotal"><b id="fPts">0</b><span> / 700 PTS</span></div>
+    <div class="fdepth" id="fDepth">↓ 0 m</div>
+    <div class="fbest" id="fBest"></div>
+    <div class="frows" id="fRows"></div>
+    <div class="board" id="fBoard"></div>
+    <pre class="share" id="shareText"></pre>
+    <button class="big small" id="btnCopy">COPY RESULT</button>
+    <div class="msg" id="copyMsg"></div>
+    <details class="key" id="keyFinal"><summary>ANSWER KEY</summary><div class="keybody"></div></details>
+    <div class="twocol"><button class="big small alt" id="btnAgain">DIVE AGAIN</button><button class="big small alt" data-go="title">MENU</button></div>
+  </div>
+</section>
+
+<!-- ANSWER KEY (standalone) -->
+<section id="keyscreen" class="screen">
+  <div class="panel scroll">
+    <h2 class="h2">ANSWER KEY</h2>
+    <p class="small">Every accepted answer, by tier. (Spoilers — the fun is finding the deep ones!)</p>
+    <div id="keyStandalone" class="keybody open"></div>
+    <button class="big small" data-go="title">◄ BACK</button>
+  </div>
+</section>
+
+<div id="overlay" class="overlay hidden"><div class="panel"><div id="ovMsg" class="ovmsg"></div><button class="big small" id="ovBtn">BACK TO MENU</button></div></div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
